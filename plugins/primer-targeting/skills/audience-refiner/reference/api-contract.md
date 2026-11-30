@@ -49,7 +49,7 @@ None.
 
 ### `POST /audiences`
 
-Create or Duplicate an audience.
+Create or Duplicate an audience. With an API key, filters are checked before anything is saved: a field that doesn't exist, an operator the field doesn't take, more values than the field allows, a value or label that doesn't name exactly one of the values Primer holds for the field (industry, seniority, technologies and the like), or that couldn't be checked just then, a CRM filter whose CRM isn't connected or whose field isn't synced, a boolean that isn't true or false, a list that hasn't finished importing, or an empty or repeated filter. A job title matched with is / is not is saved as its standard job title; values of other fields, typed-in ones such as locations and keywords included, are kept as sent. Any of these returns 400 with `problems`: one entry per filter and reason (`filterId`, `field`, `kind`, and the `values` or `candidates` to fix), so the request can be sent again without them.
 
 **Parameters**
 
@@ -60,7 +60,9 @@ None.
 Content-Type `application/json`: { `name`, `destinations`, `source_criteria`, `initial`, `chat_id`, `chat_answer`, `type`, `entity_type` }.
 | Field | Required | Schema | Default | Description |
 | --- | --- | --- | --- | --- |
-| `chat_answer` | no | { `chat_id`, `message_id`, `list` } |  | The chat list answer this audience is saved from, and `list`, which of its separate lists; one audience per list and type |
+| `chat_answer` | no | { `chat_id`, `message_id`, `list`, `instead`, `update` } |  | The chat list answer this audience is saved from, and `list`, which of its separate lists; one audience per list and type |
+| `chat_answer.instead` | no | enum(`true`) |  | Save a new audience in place of the one this list updated; that one goes back to its earlier filters |
+| `chat_answer.update` | no | enum(`true`) |  | Apply the answer's own list filters (the body's source_criteria are ignored) to the saved audience it asked about, and return it |
 | `chat_id` | no | string |  | Chat ID to link with this audience when the chat was started before the audience existed |
 | `destinations` | no | { `meta`, `google`, `linkedIn`, `reddit`, `dv360`, `microsoft`, `twitter`, `salesforce`, `csv`, `slack` } | `{}` | Specifies the destinations for the audience, detailing where the audience data is utilized or exported. |
 | `destinations.csv` | no | boolean |  | Indicates whether CSV export is selected as a destination for the audience. |
@@ -161,7 +163,7 @@ Content-Type `application/json`: The updatable fields of an audience: its name, 
 
 ### `POST /audiences/{audienceId}/shape`
 
-Create a new shape (filter criteria revision) for an audience. Returns whether the estimate was updated and the updated audience.
+Create a new shape (filter criteria revision) for an audience. Returns whether the estimate was updated and the updated audience. With an API key, filters are checked before anything is saved: a field that doesn't exist, an operator the field doesn't take, more values than the field allows, a value or label that doesn't name exactly one of the values Primer holds for the field (industry, seniority, technologies and the like), or that couldn't be checked just then, a CRM filter whose CRM isn't connected or whose field isn't synced, a boolean that isn't true or false, a list that hasn't finished importing, or an empty or repeated filter. A job title matched with is / is not is saved as its standard job title; values of other fields, typed-in ones such as locations and keywords included, are kept as sent. Any of these returns 400 with `problems`: one entry per filter and reason (`filterId`, `field`, `kind`, and the `values` or `candidates` to fix), so the request can be sent again without them.
 
 **Parameters**
 
@@ -190,7 +192,7 @@ Content-Type `application/json`: { `source_criteria`, `enrichments` }.
 
 ### `POST /audiences/{audienceId}/run`
 
-Launch a run for the audience: builds it and syncs it to its selected ad-platform destinations. Accepted with an API key or a session JWT. Because a run is a significant outbound action (it pushes to ad platforms and, on a free plan, starts the org's trial — a time-limited clock), API-key callers must send `confirm: true` in the body; a run that reshapes a live audience does not happen automatically — call this again after reshaping to push the changes to the destination.
+Launch a run for the audience: builds it and syncs it to its selected ad-platform destinations. Accepted with an API key or a session JWT. Because a run is a significant outbound action (it pushes to ad platforms and, on a free plan, starts the org's trial — a time-limited clock), API-key callers must send `confirm: true` in the body; a run that reshapes a live audience does not happen automatically — call this again after reshaping to push the changes to the destination. A run is refused with 400 while a filter in the audience's current shape is empty, repeated or invalid; with an API key it also gets every check a save makes, returned as `problems` in the same form.
 
 **Parameters**
 
