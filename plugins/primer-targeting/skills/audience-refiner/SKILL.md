@@ -103,9 +103,12 @@ asynchronous estimate.
 bin/primer estimate <id> --poll
 ```
 
-Polls `GET /criterias/estimate` until `finished_at` is set. You get
-`people_count`, `companies_count`, a capped `preview`, `match_rate`, and
-`heuristics`.
+Polls `GET /criterias/estimate` until `pending_assets` is empty (the size
+lands first, the predicted `match_rate` after it) or `estimate_error` is set: a
+failed run returns what it counted, and its failed parts stay missing. You get `people_count`,
+`companies_count`, a capped `preview`, `match_rate`, and `heuristics`.
+`match_rate` stays null for an audience too large to predict; its synced
+destinations report the real rate.
 
 ### Step 5 — Audit the audience
 
@@ -192,14 +195,14 @@ bin/primer ingest companies --dataset acme-accounts \
   inputs into ≤50k batches. Data appears in Primer within ~15–60 min.
 ### Targeting a pushed dataset in an audience
 
-A dataset is referenced by its **`mappingTable`**, not its name — and you can't
-construct that string, you read it back once Primer finishes importing:
+A dataset is referenced by its **`id`**, sent as the filter's `datasetId`, not
+by its name:
 
 1. Poll `bin/primer datasets` (or `dataset-get <id>`) until your dataset — matched
-   by `name` (the `--dataset` you pushed) — shows `status: "completed"` with a
-   non-null `mappingTable`. The import runs ~15–60 min behind the push.
-2. Add one filter to the audience's `source_criteria.group.filters` carrying that
-   `mappingTable`; the `operator` decides target vs. suppress:
+   by `name` (the `--dataset` you pushed) — shows `status: "completed"`. The
+   import runs ~15–60 min behind the push.
+2. Add one filter to the audience's `source_criteria.group.filters` carrying its
+   `id` as `datasetId`; the `operator` decides target vs. suppress:
 
    ```json
    {
@@ -209,13 +212,13 @@ construct that string, you read it back once Primer finishes importing:
      "operator": "is_within",
      "values": [],
      "dataType": "string",
-     "mappingTable": "csv.`org_21_184_202608061530_company_mapping`"
+     "datasetId": "184"
    }
    ```
 
-- `mappingTable` is what resolves the dataset. `operator: is_within` targets the
-  list; `exclude` suppresses it — either works in a `regular` or `exclusion`
-  audience.
+- `datasetId` is what resolves the dataset; a filter carrying `mappingTable` is
+  rejected. `operator: is_within` targets the list; `exclude` suppresses it —
+  either works in a `regular` or `exclusion` audience.
 - **A list you refresh on a schedule belongs in a dataset, not in a `domain`
   filter.** Re-push the same `--dataset` name on each refresh and point the
   audience at it once. The criteria never change, so there's nothing to

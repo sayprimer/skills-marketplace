@@ -64,7 +64,7 @@ Content-Type `application/json`: { `name`, `destinations`, `source_criteria`, `i
 | `chat_answer.instead` | no | enum(`true`) |  | Save a new audience in place of the one this list updated; that one goes back to its earlier filters |
 | `chat_answer.update` | no | enum(`true`) |  | Apply the answer's own list filters (the body's source_criteria are ignored) to the saved audience it asked about, and return it |
 | `chat_id` | no | string |  | Chat ID to link with this audience when the chat was started before the audience existed |
-| `destinations` | no | { `meta`, `google`, `linkedIn`, `reddit`, `dv360`, `microsoft`, `twitter`, `salesforce`, `csv`, `slack` } | `{}` | Specifies the destinations for the audience, detailing where the audience data is utilized or exported. |
+| `destinations` | no | { `meta`, `google`, `linkedIn`, `reddit`, `dv360`, `microsoft`, `twitter`, `vibe`, `salesforce`, `csv`, `slack`, `webhook` } | `{}` | Specifies the destinations for the audience, detailing where the audience data is utilized or exported. |
 | `destinations.csv` | no | boolean |  | Indicates whether CSV export is selected as a destination for the audience. |
 | `destinations.dv360` | no | boolean |  | Indicates whether DV360 is selected as a destination for the audience. |
 | `destinations.google` | no | boolean |  | Indicates whether Google is selected as a destination for the audience. |
@@ -75,6 +75,8 @@ Content-Type `application/json`: { `name`, `destinations`, `source_criteria`, `i
 | `destinations.salesforce` | no | boolean |  | Indicates whether Salesforce is selected as a destination for the audience. |
 | `destinations.slack` | no | boolean |  | Indicates whether hourly Slack alerts on the audience's high-intent visitors are selected. Slack is never built or synced. |
 | `destinations.twitter` | no | boolean |  | Indicates whether X Ads is selected as a destination for the audience. |
+| `destinations.vibe` | no | boolean |  | Indicates whether Vibe is selected as a destination for the audience. Vibe is in beta. |
+| `destinations.webhook` | no | boolean |  | Indicates whether the audience's events are posted to its webhook URL, hourly. A webhook is never built or synced. |
 | `entity_type` | no | enum(`company`, `person`) | `"person"` | What the audience lists: `person` (default) or `company`. |
 | `initial` | no | { `source_criteria`, `estimate` } \| null |  | The previous shape of the audience. |
 | `initial.estimate` | no | { `people_count`, `companies_count`, `heuristics`, `match_rate`, `preview` } \| null |  | The previous estimate of the audience. |
@@ -83,7 +85,7 @@ Content-Type `application/json`: { `name`, `destinations`, `source_criteria`, `i
 | `source_criteria` | no | { `target_entity_type`, `group` } \| null |  | The source criteria of the audience. |
 | `source_criteria.group` | no | { `operator`, `filters`, `group_unique_id` } \| null |  | Main group of the audience |
 | `source_criteria.target_entity_type` | no | enum(`company`, `person`) | `"person"` | The entity the criteria resolve to. On an audience, the audience's `entity_type` applies. |
-| `type` | no | enum(`regular`, `exclusion`) | `"regular"` | Type of audience to create. |
+| `type` | no | enum(`regular`, `exclusion`, `event`) | `"regular"` | Type of audience to create. |
 
 **Responses**
 
@@ -114,7 +116,7 @@ None.
 
 | Status | Description | Body |
 | --- | --- | --- |
-| `200` | Audience retrieved with data. | { `id`, `name`, `status`, `subStatus`, `isFavorite`, `isArchived`, `archivedAt`, `mode`, `type`, `entity_type`, `shape`, `destinations`, `companies`, `people`, `lastUpdatedAt`, `submittedAt`, `hasError`, `errors`, `syncSettings`, `isAudienceRunForLatestAudienceShape`, `latestAudienceRun`, `failedSyncsProviders`, `clawbacked`, `clawbackSource`, `isLive`, `lastAdPlatformSync`, `syncedDestinations`, `confirmedDestinations`, `confirmedShapeId`, `slackChannelId`, `slackAlertFrequency`, `syncsAudiences`, `hasDelayedRun`, `delayedRunSecondsRemaining`, `delayedRunTotalSeconds` } |
+| `200` | Audience retrieved with data. | { `id`, `name`, `status`, `subStatus`, `isFavorite`, `isArchived`, `archivedAt`, `mode`, `type`, `entity_type`, `shape`, `destinations`, `companies`, `people`, `lastUpdatedAt`, `submittedAt`, `hasError`, `errors`, `syncSettings`, `isAudienceRunForLatestAudienceShape`, `latestAudienceRun`, `failedSyncsProviders`, `clawbacked`, `clawbackSource`, `isLive`, `lastAdPlatformSync`, `syncedDestinations`, `confirmedDestinations`, `confirmedShapeId`, `slackChannelId`, `slackAlertFrequency`, `webhookUrl`, `webhookAlertFrequency`, `syncsAudiences`, `hasDelayedRun`, `delayedRunSecondsRemaining`, `delayedRunTotalSeconds` } |
 | `400` | Invalid params or payload | array<{ `code`, `expected`, `received`, `path`, `message`, `options` }> |
 | `401` | Request doesn't have needed authentication parameters. Please check `Available authorizations` section here (symbol with lock on endpoint row) |  |
 | `404` | Audience not found | string |
@@ -131,11 +133,11 @@ Update audience properties (name, destinations, archived flag, or saved flag). R
 
 **Request Body**
 
-Content-Type `application/json`: The updatable fields of an audience: its name, archived flag, destinations, saved flag and Slack alert settings.
+Content-Type `application/json`: The updatable fields of an audience: its name, archived flag, destinations, saved flag, and Slack and webhook alert settings.
 | Field | Required | Schema | Default | Description |
 | --- | --- | --- | --- | --- |
 | `archived` | no | boolean |  | When true, archives the audience; when false, unarchives it. Archiving triggers an irreversible ad-audience clawback, so API-key callers should send only `destinations` and omit this field. |
-| `destinations` | no | { `meta`, `google`, `linkedIn`, `reddit`, `dv360`, `microsoft`, `twitter`, `salesforce`, `csv`, `slack` } |  | Specifies the destinations for the audience, detailing where the audience data is utilized or exported. |
+| `destinations` | no | { `meta`, `google`, `linkedIn`, `reddit`, `dv360`, `microsoft`, `twitter`, `vibe`, `salesforce`, `csv`, `slack`, `webhook` } |  | Specifies the destinations for the audience, detailing where the audience data is utilized or exported. |
 | `destinations.csv` | no | boolean |  | Indicates whether CSV export is selected as a destination for the audience. |
 | `destinations.dv360` | no | boolean |  | Indicates whether DV360 is selected as a destination for the audience. |
 | `destinations.google` | no | boolean |  | Indicates whether Google is selected as a destination for the audience. |
@@ -146,16 +148,20 @@ Content-Type `application/json`: The updatable fields of an audience: its name, 
 | `destinations.salesforce` | no | boolean |  | Indicates whether Salesforce is selected as a destination for the audience. |
 | `destinations.slack` | no | boolean |  | Indicates whether hourly Slack alerts on the audience's high-intent visitors are selected. Slack is never built or synced. |
 | `destinations.twitter` | no | boolean |  | Indicates whether X Ads is selected as a destination for the audience. |
+| `destinations.vibe` | no | boolean |  | Indicates whether Vibe is selected as a destination for the audience. Vibe is in beta. |
+| `destinations.webhook` | no | boolean |  | Indicates whether the audience's events are posted to its webhook URL, hourly. A webhook is never built or synced. |
 | `name` | no | string |  | The new name for the audience. |
-| `saved` | no | boolean |  | When true, moves a draft audience to saved: kept for preview and CSV export but never built or synced until it is run. A saved audience stays saved until it is run, so false changes nothing. Only a draft or saved audience accepts true. |
+| `saved` | no | boolean |  | When true, moves a draft audience to saved: kept for preview and CSV export but never built or synced until it is run. A saved audience stays saved until it is run, so false changes nothing. Only a draft or saved audience accepts true. Saving an event audience with Slack or a webhook starts its alerts, as does adding one to a saved event audience: it takes one of the plan's audience slots (403 when none is left) and, on a free plan, starts the organization's trial. Saved with neither, it takes no slot. |
 | `slack_alert_frequency` | no | enum(`first_time`, `every_time`) |  | How often the audience's Slack alerts repeat: `first_time` alerts once ever per person (or company), `every_time` once per day of activity, on the day's earliest activity. |
 | `slack_channel_id` | no | string \| null |  | The Slack channel the audience's alerts post to. Primer's Slack app joins it on save. Required while Slack is a destination, so null is refused then. |
+| `webhook_alert_frequency` | no | enum(`first_time`, `every_time`) |  | How often the audience's webhook events repeat, as `slack_alert_frequency` does for Slack: `first_time` or `every_time`. |
+| `webhook_url` | no | string \| null |  | The https URL the audience's events are posted to. Required while Webhook is a destination, so null is refused then. |
 
 **Responses**
 
 | Status | Description | Body |
 | --- | --- | --- |
-| `200` | The updated audience. | { `id`, `name`, `status`, `subStatus`, `isFavorite`, `isArchived`, `archivedAt`, `mode`, `type`, `entity_type`, `shape`, `destinations`, `companies`, `people`, `lastUpdatedAt`, `submittedAt`, `hasError`, `errors`, `syncSettings`, `isAudienceRunForLatestAudienceShape`, `latestAudienceRun`, `failedSyncsProviders`, `clawbacked`, `clawbackSource`, `isLive`, `lastAdPlatformSync`, `syncedDestinations`, `confirmedDestinations`, `confirmedShapeId`, `slackChannelId`, `slackAlertFrequency`, `syncsAudiences`, `hasDelayedRun`, `delayedRunSecondsRemaining`, `delayedRunTotalSeconds` } |
+| `200` | The updated audience. | { `id`, `name`, `status`, `subStatus`, `isFavorite`, `isArchived`, `archivedAt`, `mode`, `type`, `entity_type`, `shape`, `destinations`, `companies`, `people`, `lastUpdatedAt`, `submittedAt`, `hasError`, `errors`, `syncSettings`, `isAudienceRunForLatestAudienceShape`, `latestAudienceRun`, `failedSyncsProviders`, `clawbacked`, `clawbackSource`, `isLive`, `lastAdPlatformSync`, `syncedDestinations`, `confirmedDestinations`, `confirmedShapeId`, `slackChannelId`, `slackAlertFrequency`, `webhookUrl`, `webhookAlertFrequency`, `syncsAudiences`, `hasDelayedRun`, `delayedRunSecondsRemaining`, `delayedRunTotalSeconds` } |
 | `400` | Invalid params or payload | array<{ `code`, `expected`, `received`, `path`, `message`, `options` }> |
 | `401` | Request doesn't have needed authentication parameters. Please check `Available authorizations` section here (symbol with lock on endpoint row) |  |
 | `403` | The organization has reached its plan's limit on audiences (or on exclusion audiences, for an exclusion audience). |  |
@@ -211,7 +217,7 @@ Content-Type `application/json`: { `confirm` }.
 
 | Status | Description | Body |
 | --- | --- | --- |
-| `200` | Audience built | { `id`, `name`, `status`, `subStatus`, `isFavorite`, `isArchived`, `archivedAt`, `mode`, `type`, `entity_type`, `shape`, `destinations`, `companies`, `people`, `lastUpdatedAt`, `submittedAt`, `hasError`, `errors`, `syncSettings`, `isAudienceRunForLatestAudienceShape`, `latestAudienceRun`, `failedSyncsProviders`, `clawbacked`, `clawbackSource`, `isLive`, `lastAdPlatformSync`, `syncedDestinations`, `confirmedDestinations`, `confirmedShapeId`, `slackChannelId`, `slackAlertFrequency`, `syncsAudiences`, `hasDelayedRun`, `delayedRunSecondsRemaining`, `delayedRunTotalSeconds` } |
+| `200` | Audience built | { `id`, `name`, `status`, `subStatus`, `isFavorite`, `isArchived`, `archivedAt`, `mode`, `type`, `entity_type`, `shape`, `destinations`, `companies`, `people`, `lastUpdatedAt`, `submittedAt`, `hasError`, `errors`, `syncSettings`, `isAudienceRunForLatestAudienceShape`, `latestAudienceRun`, `failedSyncsProviders`, `clawbacked`, `clawbackSource`, `isLive`, `lastAdPlatformSync`, `syncedDestinations`, `confirmedDestinations`, `confirmedShapeId`, `slackChannelId`, `slackAlertFrequency`, `webhookUrl`, `webhookAlertFrequency`, `syncsAudiences`, `hasDelayedRun`, `delayedRunSecondsRemaining`, `delayedRunTotalSeconds` } |
 | `400` | Invalid params or payload | array<{ `code`, `expected`, `received`, `path`, `message`, `options` }> |
 | `401` | Request doesn't have needed authentication parameters. Please check `Available authorizations` section here (symbol with lock on endpoint row) |  |
 | `403` | The organization has reached its plan's limit on audiences (or on exclusion audiences, for an exclusion audience). |  |
@@ -318,7 +324,7 @@ Get the list of possible field values
 
 | In | Name | Required | Schema | Default | Description |
 | --- | --- | --- | --- | --- | --- |
-| `query` | `fieldId` | yes | enum(`person_location`, `company_location`, `domain`, `company_name`, `company_type`, `industry`, `keywords`, `technologies`, `departments`, `job_title`, `seniority`, `annual_revenue`, `founded_year`, `headcount`, `csv`, `naics_code`, `skills`, `majors`, `degrees`, `last_seen`, `first_seen`, `last_form_submission`, `num_visits`, `session_time`, `num_form_fills`, `form_name`, `latest_page_url`, `referrer_domain`, `device_type`, `browser`, `utm_source`, `utm_medium`, `utm_term`, `utm_content`, `utm_campaign`, `first_utm_source`, `first_utm_medium`, `first_utm_campaign`, `first_utm_term`, `first_utm_content`, `all_utm_source`, `all_utm_medium`, `all_utm_campaign`, `all_utm_term`, `all_utm_content`, `first_page_url`, `all_pages_visited`, `intent_level`, `traffic_type`, `audience_membership`, `person_name`, `account_relationship`, `deal_name`, `deal_amount`, `deal_stage`, `deal_type`, `deal_is_closed`, `deal_is_won`, `deal_created_date`, `deal_close_date`) |  | Requested field identifier. |
+| `query` | `fieldId` | yes | enum(`person_location`, `company_location`, `domain`, `company_name`, `company_type`, `industry`, `keywords`, `technologies`, `departments`, `job_title`, `seniority`, `annual_revenue`, `founded_year`, `headcount`, `csv`, `naics_code`, `skills`, `majors`, `degrees`, `last_seen`, `first_seen`, `last_form_submission`, `num_visits`, `session_time`, `num_form_fills`, `form_name`, `latest_page_url`, `referrer_domain`, `device_type`, `browser`, `utm_source`, `utm_medium`, `utm_term`, `utm_content`, `utm_campaign`, `first_utm_source`, `first_utm_medium`, `first_utm_campaign`, `first_utm_term`, `first_utm_content`, `all_utm_source`, `all_utm_medium`, `all_utm_campaign`, `all_utm_term`, `all_utm_content`, `first_page_url`, `all_pages_visited`, `intent_level`, `in_icp`, `traffic_type`, `audience_membership`, `person_name`, `account_relationship`, `deal_name`, `deal_amount`, `deal_stage`, `deal_type`, `deal_is_closed`, `deal_is_won`, `deal_created_date`, `deal_close_date`) |  | Requested field identifier. |
 | `query` | `q` | no | string | `""` | Query string. |
 | `query` | `limit` | no | integer | `250` | How many entries should be returned. |
 
@@ -348,7 +354,7 @@ None.
 Content-Type `application/json`: { `fieldId`, `values` }.
 | Field | Required | Schema | Default | Description |
 | --- | --- | --- | --- | --- |
-| `fieldId` | yes | enum(`person_location`, `company_location`, `domain`, `company_name`, `company_type`, `industry`, `keywords`, `technologies`, `departments`, `job_title`, `seniority`, `annual_revenue`, `founded_year`, `headcount`, `csv`, `naics_code`, `skills`, `majors`, `degrees`, `last_seen`, `first_seen`, `last_form_submission`, `num_visits`, `session_time`, `num_form_fills`, `form_name`, `latest_page_url`, `referrer_domain`, `device_type`, `browser`, `utm_source`, `utm_medium`, `utm_term`, `utm_content`, `utm_campaign`, `first_utm_source`, `first_utm_medium`, `first_utm_campaign`, `first_utm_term`, `first_utm_content`, `all_utm_source`, `all_utm_medium`, `all_utm_campaign`, `all_utm_term`, `all_utm_content`, `first_page_url`, `all_pages_visited`, `intent_level`, `traffic_type`, `audience_membership`, `person_name`, `account_relationship`, `deal_name`, `deal_amount`, `deal_stage`, `deal_type`, `deal_is_closed`, `deal_is_won`, `deal_created_date`, `deal_close_date`) |  | Requested field identifier. |
+| `fieldId` | yes | enum(`person_location`, `company_location`, `domain`, `company_name`, `company_type`, `industry`, `keywords`, `technologies`, `departments`, `job_title`, `seniority`, `annual_revenue`, `founded_year`, `headcount`, `csv`, `naics_code`, `skills`, `majors`, `degrees`, `last_seen`, `first_seen`, `last_form_submission`, `num_visits`, `session_time`, `num_form_fills`, `form_name`, `latest_page_url`, `referrer_domain`, `device_type`, `browser`, `utm_source`, `utm_medium`, `utm_term`, `utm_content`, `utm_campaign`, `first_utm_source`, `first_utm_medium`, `first_utm_campaign`, `first_utm_term`, `first_utm_content`, `all_utm_source`, `all_utm_medium`, `all_utm_campaign`, `all_utm_term`, `all_utm_content`, `first_page_url`, `all_pages_visited`, `intent_level`, `in_icp`, `traffic_type`, `audience_membership`, `person_name`, `account_relationship`, `deal_name`, `deal_amount`, `deal_stage`, `deal_type`, `deal_is_closed`, `deal_is_won`, `deal_created_date`, `deal_close_date`) |  | Requested field identifier. |
 | `values` | yes | array<string> |  | The list of values to search for within the field's known values. |
 
 **Responses**

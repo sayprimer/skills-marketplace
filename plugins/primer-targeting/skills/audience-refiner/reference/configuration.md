@@ -59,8 +59,8 @@ primer --dry-run shape aud_123 --criteria @criteria.json
 
 ## Poll & value caps
 
-- `estimate --poll` polls `GET /criterias/estimate` until `finished_at` is set
-  (`--poll-interval`, default 3s; `--poll-timeout`, default 180s), sending
+- `estimate --poll` polls `GET /criterias/estimate` until `pending_assets` is
+  empty or `estimate_error` is set (`--poll-interval`, default 3s; `--poll-timeout`, default 180s), sending
   `isFinalCall=true` on the last poll.
 - `preview.offset` is capped at **225** (see `api-contract.md`).
 

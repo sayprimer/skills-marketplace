@@ -37,7 +37,7 @@ import urllib.request
 DEFAULT_TIMEOUT = 60
 # Sent as `User-Agent: primer-cli/<version>`; keep equal to plugin.json `version`
 # (a test enforces it).
-CLI_VERSION = "1.4.7"
+CLI_VERSION = "1.4.8"
 # Primer's multi-tenant production host, used when nothing overrides it.
 # Resolution order is --base-url > PRIMER_API_BASE_URL > this default, so a
 # dedicated/regional deployment (or internal validation against another
@@ -376,8 +376,9 @@ def cmd_estimate(args):
         print(render_dry_run(_estimate_request(args)))
         return
     require_api_key(args)
-    # Poll: the estimate is computed after a shape; `finished_at` flips from
-    # null to a timestamp when the run is done. Poll until finished (or cap).
+    # Poll: after a shape the estimate's parts land one by one and
+    # `pending_assets` lists the ones still coming; `finished_at` is set before
+    # they all land. A failed run is terminal: its parts stay pending.
     deadline = time.monotonic() + args.poll_timeout
     last = None
     while True:
@@ -385,20 +386,29 @@ def cmd_estimate(args):
         args.final = final
         resp = send(_estimate_request(args), timeout=args.timeout)
         last = resp
-        finished = resp.get("finished_at")
-        if finished:
+        pending = resp.get("pending_assets") or []
+        if resp.get("finished_at") and not pending:
+            emit(resp, args)
+            return
+        failure = resp.get("estimate_error")
+        if failure:
+            sys.stderr.write("estimate failed (%s); returning what it counted.\n"
+                             % (", ".join(failure.get("assets") or [])
+                                or "all parts"))
             emit(resp, args)
             return
         if time.monotonic() >= deadline:
             sys.stderr.write("poll timed out after %ss; returning last "
-                             "estimate (finished_at still null).\n"
-                             % args.poll_timeout)
+                             "estimate (still pending: %s).\n"
+                             % (args.poll_timeout,
+                                ", ".join(pending) or "finished_at"))
             emit(last, args)
             return
-        sys.stderr.write("estimate not final (people=%s companies=%s); "
-                         "retrying in %ss…\n"
+        sys.stderr.write("estimate not final (people=%s companies=%s, "
+                         "pending=%s); retrying in %ss…\n"
                          % (resp.get("people_count"),
-                            resp.get("companies_count"), args.poll_interval))
+                            resp.get("companies_count"),
+                            ", ".join(pending) or "-", args.poll_interval))
         time.sleep(args.poll_interval)
 
 
@@ -735,7 +745,8 @@ def build_parser():
                        help="GET /criterias/estimate — current estimate.")
     s.add_argument("audience_id", help="Audience id (sent as ?audienceId).")
     s.add_argument("--poll", action="store_true",
-                   help="Poll until finished_at is set.")
+                   help="Poll until every part of the estimate is in "
+                        "(pending_assets empty).")
     s.add_argument("--final", action="store_true",
                    help="Send isFinalCall=true (single-shot mode).")
     s.add_argument("--poll-interval", type=float, default=3.0)
